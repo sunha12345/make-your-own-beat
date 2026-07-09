@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>정밀 커스텀 분할 비트 스튜디오</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* 스크롤바 스타일링 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 8px;
+      border: 2px solid #090d16;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    
+    /* 재생 시 반박 단위 실시간 하이라이트 */
+    .active-micro-step {
+      box-shadow: 0 0 14px currentColor;
+      background-color: rgba(255, 255, 255, 0.3) !important;
+      transform: scale(1.05);
+      z-index: 20;
+    }
+
+    /* 부드러운 가로 스크롤 */
+    .smooth-scroll {
+      scroll-behavior: smooth;
+    }
+
+    /* 녹음 중 깜빡임 애니메이션 */
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .recording-blink {
+      animation: blink 1.2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans selection:bg-purple-500/30">
+
+  <header class="border-b border-slate-900 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-500 to-amber-400 flex items-center justify-center shadow-lg shadow-purple-500/20">
+          <i class="fa-solid fa-sliders text-lg text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base md:text-lg font-black tracking-wider bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300 bg-clip-text text-transparent">커스텀 분할 비트 스튜디오</h1>
+          <p class="text-[9px] text-slate-400 uppercase tracking-widest">Custom Subdivision & Beat-by-Beat Orchestrator</p>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <button id="btn-play" class="px-5 py-2 rounded-full bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:opacity-95 text-white font-bold flex items-center gap-2 transition-all shadow-lg shadow-purple-600/30 active:scale-95 text-sm">
+          <i class="fa-solid fa-play" id="icon-play"></i> <span id="text-play">재생</span>
+        </button>
+
+        <button id="btn-loop" class="p-2.5 rounded-full bg-purple-600 text-white border border-purple-500 transition-colors flex items-center justify-center text-xs shadow-md" title="반복 재생 토글">
+          <i class="fa-solid fa-repeat"></i> <span class="ml-1.5 text-[11px] font-bold" id="text-loop">반복 On</span>
+        </button>
+
+        <div class="h-6 w-px bg-slate-800 mx-1"></div>
+
+        <div class="flex items-center bg-slate-900 border border-slate-800 rounded-full p-1 gap-1">
+          <button id="btn-record-start" class="px-3 py-1.5 rounded-full hover:bg-slate-800 text-red-500 font-bold flex items-center gap-1.5 text-xs transition" title="녹음 시작">
+            <i class="fa-solid fa-circle text-[9px]"></i> 녹음
+          </button>
+          <button id="btn-record-stop" class="px-3 py-1.5 rounded-full hover:bg-slate-800 text-slate-400 font-bold flex items-center gap-1.5 text-xs transition disabled:opacity-40" disabled title="녹음 정지">
+            <i class="fa-solid fa-square text-[9px]"></i> 정지
+          </button>
+          <button id="btn-record-save" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-purple-600 text-purple-300 hover:text-white font-bold flex items-center gap-1.5 text-xs transition disabled:opacity-40" disabled title="파일로 저장">
+            <i class="fa-solid fa-download text-[9px]"></i> 저장
+          </button>
+          
+          <!-- 자동 녹음 토글 스위치 -->
+          <div class="h-4 w-px bg-slate-700 mx-1"></div>
+          <label class="flex items-center gap-1 px-2 text-[10px] text-slate-400 cursor-pointer hover:text-white transition" title="재생 버튼 클릭 시 자동으로 녹음을 시작합니다">
+            <input type="checkbox" id="auto-record-chk" class="accent-red-500 w-3 h-3 rounded bg-slate-800 border-slate-700 cursor-pointer">
+            <span class="font-bold">자동 시작</span>
+          </label>
+        </div>
+
+        <span id="rec-status-badge" class="hidden text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2.5 py-1 rounded-full font-bold recording-blink">
+          <i class="fa-solid fa-circle text-[8px] mr-1"></i>REC
+        </span>
+
+        <button id="btn-clear" class="p-2.5 rounded-full bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 transition-colors" title="전체 비트 지우기">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
+    
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/40 border border-slate-900 p-4 rounded-2xl backdrop-blur-sm">
+      
+      <div class="space-y-1 bg-slate-950/60 p-3.5 rounded-xl border border-slate-900">
+        <div class="flex justify-between items-center">
+          <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-gauge-high text-purple-400"></i> 1. 재생 속도 (BPM)
+          </label>
+          <span id="bpm-val" class="text-sm font-black text-purple-400">120</span>
+        </div>
+        <input type="range" id="input-bpm" min="30" max="300" value="120" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500">
+      </div>
+
+      <div class="space-y-1 bg-slate-950/60 p-3.5 rounded-xl border border-slate-900">
+        <div class="flex justify-between items-center">
+          <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-music text-pink-400"></i> 2. 루프 박자 수
+          </label>
+          <span class="text-[10px] bg-pink-500/10 text-pink-300 px-2 py-0.5 rounded border border-pink-500/20 font-bold">확장 가변형</span>
+        </div>
+        
+        <div class="flex items-center justify-between bg-slate-900 rounded-lg p-1 border border-slate-800">
+          <button id="btn-beats-dec" class="w-8 h-8 rounded-md bg-slate-850 hover:bg-slate-800 text-slate-300 font-black flex items-center justify-center transition active:scale-90 text-xs">
+            <i class="fa-solid fa-minus"></i>
+          </button>
+          <div class="text-center">
+            <span id="beats-val" class="text-sm font-black text-pink-400 tracking-wide block">4 박자</span>
+            <span class="text-[8px] text-slate-500 font-semibold block uppercase">Total Beats</span>
+          </div>
+          <button id="btn-beats-inc" class="w-8 h-8 rounded-md bg-slate-850 hover:bg-slate-800 text-slate-300 font-black flex items-center justify-center transition active:scale-90 text-xs">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1 bg-slate-950/60 p-3.5 rounded-xl border border-slate-900">
+        <div class="flex justify-between items-center">
+          <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-scissors text-amber-400"></i> 3. 한 박자 쪼개기 (분할 단위)
+          </label>
+          <span class="text-[9px] text-slate-500">수치 수정 가능</span>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-5 flex bg-slate-900 rounded-lg border border-slate-800 p-0.5 items-center">
+            <input type="number" id="input-subdivision" min="1" max="12" value="4" class="w-full bg-transparent text-center font-black text-amber-400 text-xs focus:outline-none">
+            <span class="text-[9px] text-slate-500 pr-2">등분</span>
+          </div>
+          <div class="col-span-7 grid grid-cols-4 gap-1">
+            <button class="subdiv-preset-btn py-1 rounded bg-slate-900 hover:bg-slate-800 text-[9px] font-bold text-slate-400 border border-slate-850" data-val="2">2</button>
+            <button class="subdiv-preset-btn py-1 rounded bg-slate-900 hover:bg-slate-800 text-[9px] font-bold text-slate-400 border border-slate-850" data-val="3">3</button>
+            <button class="subdiv-preset-btn py-1 rounded bg-amber-600/10 text-amber-300 border border-amber-500/20 text-[9px] font-bold active" id="preset-btn-4" data-val="4">4</button>
+            <button class="subdiv-preset-btn py-1 rounded bg-slate-900 hover:bg-slate-800 text-[9px] font-bold text-slate-400 border border-slate-850" data-val="6">6</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+          <span class="w-1.5 h-4 bg-purple-500 rounded-full"></span> 1. 악기 활성 브러시 선택
+        </h2>
+        <div class="flex bg-slate-900 rounded-lg p-1 text-[10px] font-bold border border-slate-800">
+          <button class="filter-btn px-3 py-1 rounded bg-purple-600 text-white" data-filter="all">전체보기</button>
+          <button class="filter-btn px-3 py-1 rounded text-slate-400 hover:text-white" data-filter="drum">드럼키트 (10)</button>
+          <button class="filter-btn px-3 py-1 rounded text-slate-400 hover:text-white" data-filter="perc">퍼커션 (8)</button>
+          <button class="filter-btn px-3 py-1 rounded text-slate-400 hover:text-white" data-filter="synth">신스&멜로디 (7)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 max-h-[180px] overflow-y-auto p-1.5 bg-slate-950 rounded-xl border border-slate-900" id="instruments-container">
+        </div>
+    </section>
+
+    <div class="p-3 bg-slate-900/30 border border-slate-900 rounded-xl flex items-center justify-between flex-wrap gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="text-slate-400"><i class="fa-solid fa-paintbrush"></i> 선택된 브러시:</span>
+        <span id="selected-tool-badge" class="font-bold px-3 py-0.5 rounded-full border transition-colors">데이터 로딩 중</span>
+      </div>
+      <div class="flex items-center gap-2 bg-purple-500/10 text-purple-300 border border-purple-500/25 px-3 py-1 rounded-lg text-[11px] font-semibold">
+        <i class="fa-solid fa-keyboard text-sm"></i>
+        <span>박자를 쪼개 넓어진 화면은 키보드 <b>왼쪽(←) / 오른쪽(→) 방향키</b>로 편하게 이동하세요!</span>
+      </div>
+    </div>
+
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+          <span class="w-1.5 h-4 bg-gradient-to-b from-purple-500 via-pink-500 to-amber-500 rounded-full"></span> 2. 정밀 분할 스케치 패널
+        </h2>
+        <span class="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 font-bold" id="grid-status-info">
+          4박자 × 4등분 (총 16스텝)
+        </span>
+      </div>
+
+      <div id="sequencer-scroll-container" class="bg-slate-900/80 border border-slate-900 rounded-2xl p-4 md:p-6 overflow-x-auto shadow-2xl smooth-scroll">
+        <div id="timeline-scroll-content" class="w-max space-y-4">
+          <div class="flex items-center gap-4 border-b border-slate-800/80 pb-2">
+            <div class="w-36 shrink-0 flex items-center justify-center text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+              박자 구분선 가이드
+            </div>
+            <div class="flex gap-3" id="timeline-beat-header"></div>
+          </div>
+
+          <div class="space-y-3.5" id="sequencer-tracks-container"></div>
+
+          <div class="flex items-center gap-4 border-t border-slate-800/80 pt-4 mt-2">
+            <div class="w-36 shrink-0 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+              마이크로 시간 축
+            </div>
+            <div class="flex gap-3 text-center" id="beat-labels-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-900 bg-slate-950 py-4 text-center text-slate-600 text-[10px]">
+    <p>🥁 녹음 버튼을 누르고 연주를 완료한 후 저장하면 내 컴퓨터로 WAV 녹음본이 바로 다운로드됩니다.</p>
+  </footer>
+
+  <script>
+    // --- 1. 악기 데이터 세트 (25종으로 확장) ---
+    const instruments = [
+      { id: 'kick', name: '베이스 킥', category: 'drum', icon: '🥁', color: 'text-red-400', activeBg: 'bg-red-600', activeBorder: 'border-red-400 text-white' },
+      { id: 'snare', name: '스네어', category: 'drum', icon: '🥁', color: 'text-orange-400', activeBg: 'bg-orange-500', activeBorder: 'border-orange-400 text-white' },
+      { id: 'hihatClosed', name: '하이햇 (Closed)', category: 'drum', icon: '💿', color: 'text-yellow-400', activeBg: 'bg-yellow-500', activeBorder: 'border-yellow-400 text-black' },
+      { id: 'hihatOpen', name: '하이햇 (Open)', category: 'drum', icon: '📀', color: 'text-yellow-300', activeBg: 'bg-yellow-400', activeBorder: 'border-yellow-300 text-black' },
+      { id: 'crash', name: '크래시 심벌', category: 'drum', icon: '⚡', color: 'text-amber-400', activeBg: 'bg-amber-500', activeBorder: 'border-amber-400 text-black' },
+      { id: 'ride', name: '라이드 심벌', category: 'drum', icon: '🔔', color: 'text-amber-300', activeBg: 'bg-amber-400', activeBorder: 'border-amber-300 text-black' },
+      { id: 'highTom', name: '하이 탐', category: 'drum', icon: '🪘', color: 'text-rose-400', activeBg: 'bg-rose-500', activeBorder: 'border-rose-400 text-white' },
+      { id: 'midTom', name: '미드 탐', category: 'drum', icon: '🪘', color: 'text-pink-400', activeBg: 'bg-pink-500', activeBorder: 'border-pink-400 text-white' },
+      { id: 'floorTom', name: '플로어 탐', category: 'drum', icon: '🪘', color: 'text-purple-400', activeBg: 'bg-purple-500', activeBorder: 'border-purple-400 text-white' },
+      { id: 'rimshot', name: '림샷', category: 'drum', icon: '🥢', color: 'text-stone-400', activeBg: 'bg-stone-500', activeBorder: 'border-stone-400 text-white' },
+      { id: 'clap', name: '핸드 크랩', category: 'perc', icon: '👏', color: 'text-teal-400', activeBg: 'bg-teal-600', activeBorder: 'border-teal-400 text-white' },
+      { id: 'cowbell', name: '카우벨', category: 'perc', icon: '🐮', color: 'text-cyan-400', activeBg: 'bg-cyan-500', activeBorder: 'border-cyan-400 text-black' },
+      { id: 'shaker', name: '셰이커', category: 'perc', icon: '⏳', color: 'text-emerald-400', activeBg: 'bg-emerald-500', activeBorder: 'border-emerald-400 text-black' },
+      { id: 'triangle', name: '트라이앵글', category: 'perc', icon: '🔺', color: 'text-sky-300', activeBg: 'bg-sky-400', activeBorder: 'border-sky-300 text-black' },
+      { id: 'conga', name: '콘가 퍼커션', category: 'perc', icon: '🏺', color: 'text-lime-400', activeBg: 'bg-lime-500', activeBorder: 'border-lime-400 text-black' },
+      { id: 'subBass', name: '서브 베이스', category: 'synth', icon: '🌊', color: 'text-blue-500', activeBg: 'bg-blue-700', activeBorder: 'border-blue-500 text-white' },
+      { id: 'piano', name: '클래식 피아노', category: 'synth', icon: '🎹', color: 'text-indigo-400', activeBg: 'bg-indigo-600', activeBorder: 'border-indigo-400 text-white' },
+      { id: 'guitar', name: '어쿠스틱 플럭', category: 'synth', icon: '🎸', color: 'text-emerald-400', activeBg: 'bg-emerald-600', activeBorder: 'border-emerald-400 text-white' },
+      { id: 'lead', name: '신스 리드', category: 'synth', icon: '🚀', color: 'text-fuchsia-400', activeBg: 'bg-fuchsia-600', activeBorder: 'border-fuchsia-400 text-white' },
+      { id: 'pad', name: '우주 패드', category: 'synth', icon: '🌌', color: 'text-violet-400', activeBg: 'bg-violet-600', activeBorder: 'border-violet-400 text-white' },
+      
+      // 새로 추가된 악기 5종
+      { id: 'bongo', name: '봉고', category: 'perc', icon: '🪘', color: 'text-amber-500', activeBg: 'bg-amber-600', activeBorder: 'border-amber-500 text-white' },
+      { id: 'tambourine', name: '탬버린', category: 'perc', icon: '🪇', color: 'text-yellow-200', activeBg: 'bg-yellow-400', activeBorder: 'border-yellow-200 text-black' },
+      { id: 'woodblock', name: '우드블럭', category: 'perc', icon: '🪵', color: 'text-orange-300', activeBg: 'bg-orange-500', activeBorder: 'border-orange-300 text-black' },
+      { id: 'marimba', name: '마림바', category: 'synth', icon: '🎹', color: 'text-rose-300', activeBg: 'bg-rose-500', activeBorder: 'border-rose-300 text-white' },
+      { id: 'bass808', name: '808 베이스', category: 'synth', icon: '🔊', color: 'text-indigo-500', activeBg: 'bg-indigo-700', activeBorder: 'border-indigo-500 text-white' }
+    ];
+
+    // --- 2. 다차원 상태 데이터 ---
+    const state = {
+      bpm: 120,
+      beatsCount: 4,
+      subdivision: 4,
+      currentStep: 0,
+      isPlaying: false,
+      isLooping: true,  // 반복 재생 플래그 기본 활성화
+      selectedInstrument: 'kick',
+      currentFilter: 'all',
+      grid: {}
+    };
+
+    // 상태 초기화
+    instruments.forEach(inst => {
+      state.grid[inst.id] = {};
+      for (let b = 0; b < 16; b++) {
+        state.grid[inst.id][b] = Array(12).fill(false);
+      }
+    });
+
+    const pitches = {
+      subBass: [41.20, 48.99, 55.00, 65.41, 73.42, 82.41, 98.00, 110.00, 130.81, 146.83, 164.81, 196.00],
+      piano:   [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66],
+      guitar:  [196.00, 220.00, 246.94, 261.63, 293.66, 329.63, 392.00, 440.00, 493.88, 523.25, 587.33, 659.25],
+      lead:    [392.00, 440.00, 493.88, 523.25, 587.33, 659.25, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51],
+      pad:     [130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
+      marimba: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66],
+      bass808: [41.20, 48.99, 55.00, 65.41, 73.42, 82.41, 98.00, 110.00, 130.81, 146.83, 164.81, 196.00]
+    };
+
+    // --- 3. 오디오 노드 및 녹음(MediaRecorder) 설정 ---
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let masterGainNode = null;
+    let destNode = null; // 오디오 스트림 캡처 목적지 노드
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let latestAudioBlob = null;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.value = 0.8;
+        masterGainNode.connect(audioCtx.destination);
+        
+        // 미디어 레코더 연결을 위한 스트림 대상 노드 구축
+        if (audioCtx.createMediaStreamDestination) {
+          destNode = audioCtx.createMediaStreamDestination();
+          masterGainNode.connect(destNode); // 마스터 출력을 녹음 대상으로 복사 스트리밍
+        }
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function getNoiseBuffer() {
+      if (noiseBuffer) return noiseBuffer;
+      initAudioContext();
+      const bufferSize = audioCtx.sampleRate * 2;
+      noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return noiseBuffer;
+    }
+
+    // 오디오 출력 라우팅 도우미 함수 (출력단 + 녹음 스트림단 동시 연결)
+    function connectToOutputs(node) {
+      node.connect(masterGainNode);
+    }
+
+    // --- 4. 오디오 신디사이저 엔진 ---
+    const Synths = {
+      kick: (time) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        osc.frequency.setValueAtTime(135, time);
+        osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.22);
+        gain.gain.setValueAtTime(1.0, time);
+        gain.gain.exponentialRampToValueAtTime(0.01, time + 0.22);
+        osc.start(time); osc.stop(time + 0.23);
+      },
+      snare: (time) => {
+        const osc = audioCtx.createOscillator();
+        const oscGain = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(180, time);
+        osc.frequency.exponentialRampToValueAtTime(80, time + 0.1);
+        osc.connect(oscGain); connectToOutputs(oscGain);
+        oscGain.gain.setValueAtTime(0.5, time);
+        oscGain.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass'; filter.frequency.value = 1100;
+        const noiseGain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(noiseGain); connectToOutputs(noiseGain);
+        noiseGain.gain.setValueAtTime(0.35, time);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, time + 0.15);
+
+        osc.start(time); noise.start(time);
+        osc.stop(time + 0.16); noise.stop(time + 0.16);
+      },
+      hihatClosed: (time) => {
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'highpass'; filter.frequency.value = 8500;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.18, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+        noise.start(time); noise.stop(time + 0.05);
+      },
+      hihatOpen: (time) => {
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'highpass'; filter.frequency.value = 8000;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.18, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+        noise.start(time); noise.stop(time + 0.25);
+      },
+      crash: (time) => {
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'highpass'; filter.frequency.value = 5000;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.35, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 1.0);
+        noise.start(time); noise.stop(time + 1.1);
+      },
+      ride: (time) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(3000, time);
+        const bandpass = audioCtx.createBiquadFilter();
+        bandpass.type = 'bandpass'; bandpass.frequency.value = 4000;
+        const gain = audioCtx.createGain();
+        osc.connect(bandpass); bandpass.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.15, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.65);
+        osc.start(time); osc.stop(time + 0.67);
+      },
+      highTom: (time) => { playTom(time, 240); },
+      midTom: (time) => { playTom(time, 180); },
+      floorTom: (time) => { playTom(time, 110); },
+      rimshot: (time) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(450, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.3, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+        osc.start(time); osc.stop(time + 0.04);
+      },
+      clap: (time) => {
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass'; filter.frequency.value = 1300;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        const pl = 0.012;
+        gain.gain.setValueAtTime(0.3, time); gain.gain.setValueAtTime(0.0, time + pl);
+        gain.gain.setValueAtTime(0.3, time + pl * 1.5); gain.gain.setValueAtTime(0.0, time + pl * 2.5);
+        gain.gain.setValueAtTime(0.35, time + pl * 3.0); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+        noise.start(time); noise.stop(time + 0.16);
+      },
+      cowbell: (time) => {
+        const osc1 = audioCtx.createOscillator(); osc1.type = 'square'; osc1.frequency.value = 560;
+        const osc2 = audioCtx.createOscillator(); osc2.type = 'square'; osc2.frequency.value = 845;
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1000;
+        const gain = audioCtx.createGain();
+        osc1.connect(filter); osc2.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.25, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+        osc1.start(time); osc2.start(time); osc1.stop(time + 0.15); osc2.stop(time + 0.15);
+      },
+      shaker: (time) => {
+        const noise = audioCtx.createBufferSource(); noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 3500;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.01, time); gain.gain.linearRampToValueAtTime(0.15, time + 0.02); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.07);
+        noise.start(time); noise.stop(time + 0.08);
+      },
+      triangle: (time) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(2400, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.12, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.7);
+        osc.start(time); osc.stop(time + 0.72);
+      },
+      conga: (time) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'triangle'; osc.frequency.setValueAtTime(170, time);
+        osc.frequency.exponentialRampToValueAtTime(120, time + 0.08);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.45, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+        osc.start(time); osc.stop(time + 0.1);
+      },
+      subBass: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.65, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.4);
+        osc.start(time); osc.stop(time + 0.42);
+      },
+      piano: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, time);
+        const over = audioCtx.createOscillator(); over.type = 'triangle'; over.frequency.setValueAtTime(pitch * 2, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); over.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.3, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.45);
+        osc.start(time); over.start(time); osc.stop(time + 0.47); over.stop(time + 0.47);
+      },
+      guitar: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'triangle'; osc.frequency.setValueAtTime(pitch, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.25, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.32);
+        osc.start(time); osc.stop(time + 0.34);
+      },
+      lead: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(pitch, time);
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(1400, time);
+        filter.frequency.exponentialRampToValueAtTime(300, time + 0.16);
+        const gain = audioCtx.createGain();
+        osc.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.1, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+        osc.start(time); osc.stop(time + 0.22);
+      },
+      pad: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, time);
+        const osc2 = audioCtx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.setValueAtTime(pitch * 1.5, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); osc2.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.01, time); gain.gain.linearRampToValueAtTime(0.2, time + 0.15); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.7);
+        osc.start(time); osc2.start(time); osc.stop(time + 0.75); osc2.stop(time + 0.75);
+      },
+      bongo: (time) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(350, time);
+        osc.frequency.exponentialRampToValueAtTime(200, time + 0.1);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.5, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+        osc.start(time); osc.stop(time + 0.2);
+      },
+      tambourine: (time) => {
+        const noise = audioCtx.createBufferSource(); noise.buffer = getNoiseBuffer();
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 6000;
+        const gain = audioCtx.createGain();
+        noise.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.25, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+        noise.start(time); noise.stop(time + 0.1);
+      },
+      woodblock: (time) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'square';
+        osc.frequency.setValueAtTime(800, time);
+        const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1000;
+        const gain = audioCtx.createGain();
+        osc.connect(filter); filter.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.5, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+        osc.start(time); osc.stop(time + 0.1);
+      },
+      marimba: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, time);
+        const osc2 = audioCtx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.setValueAtTime(pitch * 2, time);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); osc2.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.4, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+        osc.start(time); osc2.start(time); osc.stop(time + 0.2); osc2.stop(time + 0.2);
+      },
+      bass808: (time, pitch) => {
+        const osc = audioCtx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch * 1.5, time); // attack transient
+        osc.frequency.exponentialRampToValueAtTime(pitch, time + 0.1);
+        const gain = audioCtx.createGain();
+        osc.connect(gain); connectToOutputs(gain);
+        gain.gain.setValueAtTime(0.7, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.8);
+        osc.start(time); osc.stop(time + 0.85);
+      }
+    };
+
+    function playTom(time, baseFreq) {
+      const osc = audioCtx.createOscillator(); osc.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq, time); osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.4, time + 0.2);
+      const gain = audioCtx.createGain();
+      osc.connect(gain); connectToOutputs(gain);
+      gain.gain.setValueAtTime(0.5, time); gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+      osc.start(time); osc.stop(time + 0.22);
+    }
+
+    function triggerInstrumentPreview(instId, stepIdx = 2) {
+      initAudioContext();
+      const now = audioCtx.currentTime;
+      const isMelodic = ['subBass', 'piano', 'guitar', 'lead', 'pad', 'marimba', 'bass808'].includes(instId);
+      if (isMelodic) {
+        const pitchList = pitches[instId];
+        Synths[instId](now, pitchList[stepIdx % pitchList.length]);
+      } else {
+        Synths[instId](now);
+      }
+    }
+
+    // --- 5. 정밀 스케줄러 타이머 및 루프 제어 기능 ---
+    let nextNoteTime = 0.0;
+    let timerID = null;
+
+    function scheduler() {
+      while (nextNoteTime < audioCtx.currentTime + 0.08) {
+        scheduleNote(state.currentStep, nextNoteTime);
+        advanceStep();
+      }
+      timerID = setTimeout(scheduler, 25.0);
+    }
+
+    function scheduleNote(stepNumber, time) {
+      const beatIndex = Math.floor(stepNumber / state.subdivision);
+      const sliceIndex = stepNumber % state.subdivision;
+
+      instruments.forEach(inst => {
+        if (state.grid[inst.id]?.[beatIndex]?.[sliceIndex]) {
+          const isMelodic = ['subBass', 'piano', 'guitar', 'lead', 'pad', 'marimba', 'bass808'].includes(inst.id);
+          if (isMelodic) {
+            const pitchList = pitches[inst.id];
+            Synths[inst.id](time, pitchList[beatIndex % pitchList.length]);
+          } else {
+            Synths[inst.id](time);
+          }
+        }
+      });
+
+      requestAnimationFrame(() => {
+        highlightStepUI(stepNumber);
+      });
+    }
+
+    function advanceStep() {
+      const secondsPerBeat = 60.0 / state.bpm;
+      const secondsPerStep = secondsPerBeat / state.subdivision;
+      nextNoteTime += secondsPerStep;
+
+      const totalSteps = state.beatsCount * state.subdivision;
+      const nextStepIndex = state.currentStep + 1;
+
+      if (nextStepIndex >= totalSteps) {
+        // 루프 조건 체크
+        if (state.isLooping) {
+          state.currentStep = 0;
+        } else {
+          // 반복재생이 꺼져있으면 1루프 완주 후 즉시 정지
+          stopSequencer();
+          // 만약 녹음 중이었다면 녹음도 자동으로 종료 처리
+          if (mediaRecorder && mediaRecorder.state === "recording") {
+            handleStopRecording();
+          }
+        }
+      } else {
+        state.currentStep = nextStepIndex;
+      }
+    }
+
+    function highlightStepUI(stepIndex) {
+      if (!state.isPlaying) return;
+      document.querySelectorAll('.micro-step-btn').forEach(btn => btn.classList.remove('active-micro-step'));
+      document.querySelectorAll('.header-beat-block').forEach(block => {
+        block.classList.remove('border-purple-500', 'bg-purple-950/20', 'shadow-lg');
+        block.classList.add('border-slate-800', 'bg-slate-900/10');
+      });
+
+      const activeBtn = document.querySelector(`.micro-step-btn[data-step="${stepIndex}"]`);
+      if (activeBtn) {
+        const info = instruments.find(i => i.id === activeBtn.dataset.inst);
+        activeBtn.style.color = info ? info.color : '#a855f7';
+        activeBtn.classList.add('active-micro-step');
+      }
+
+      const activeBeatIdx = Math.floor(stepIndex / state.subdivision);
+      const activeHeaderBlock = document.getElementById(`header-beat-block-${activeBeatIdx}`);
+      if (activeHeaderBlock) {
+        activeHeaderBlock.classList.remove('border-slate-800', 'bg-slate-900/10');
+        activeHeaderBlock.classList.add('border-purple-500', 'bg-purple-950/20', 'shadow-lg');
+      }
+    }
+
+    function stopSequencer() {
+      state.isPlaying = false;
+      clearTimeout(timerID);
+      document.getElementById('icon-play').className = 'fa-solid fa-play';
+      document.getElementById('text-play').innerText = '재생';
+      
+      document.querySelectorAll('.micro-step-btn').forEach(btn => btn.classList.remove('active-micro-step'));
+      document.querySelectorAll('.header-beat-block').forEach(block => {
+        block.classList.remove('border-purple-500', 'bg-purple-950/20');
+        block.classList.add('border-slate-800', 'bg-slate-900/10');
+      });
+
+      // 자동 녹음이 켜져 있는 상태에서 정지할 때 자동으로 녹음도 안전하게 종료
+      const isAutoRecord = document.getElementById('auto-record-chk')?.checked;
+      if (isAutoRecord && mediaRecorder && mediaRecorder.state === "recording") {
+        handleStopRecording();
+      }
+    }
+
+    function togglePlay() {
+      initAudioContext();
+      if (state.isPlaying) {
+        stopSequencer();
+      } else {
+        // 자동 녹음 옵션이 체크되어 있다면 녹음을 즉시 같이 시작
+        const isAutoRecord = document.getElementById('auto-record-chk')?.checked;
+        if (isAutoRecord && (!mediaRecorder || mediaRecorder.state !== "recording")) {
+          handleStartRecording(true); // 무한루프 방지를 위해 true 전달
+        }
+
+        state.isPlaying = true;
+        state.currentStep = 0;
+        nextNoteTime = audioCtx.currentTime;
+        document.getElementById('icon-play').className = 'fa-solid fa-pause';
+        document.getElementById('text-play').innerText = '일시정지';
+        scheduler();
+      }
+    }
+
+
+    // --- 6. 실시간 레코딩 스트림 핸들러 ---
+    function handleStartRecording(fromAutoPlay = false) {
+      initAudioContext();
+      
+      if (!destNode) {
+        alert("이 브라우저에서는 오디오 캡처 기능을 지원하지 않습니다.");
+        return;
+      }
+
+      recordedChunks = [];
+      latestAudioBlob = null;
+      
+      // 녹음 타겟 스트림 가져오기 (웹 오디오 신스 믹싱 아웃풋)
+      const stream = destNode.stream;
+      mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          recordedChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        latestAudioBlob = new Blob(recordedChunks, { type: 'audio/webm' });
+        document.getElementById('btn-record-save').disabled = false;
+        document.getElementById('rec-status-badge').classList.add('hidden');
+      };
+
+      mediaRecorder.start();
+
+      // UI 제어 토글
+      document.getElementById('btn-record-start').disabled = true;
+      document.getElementById('btn-record-stop').disabled = false;
+      document.getElementById('btn-record-save').disabled = true;
+      document.getElementById('rec-status-badge').classList.remove('hidden');
+
+      // 일반 녹음 버튼으로 시작 시, 비트가 멈춰있으면 자동 재생 연동 (방어적 조건 포함)
+      if (!state.isPlaying && !fromAutoPlay) {
+        togglePlay();
+      }
+    }
+
+    function handleStopRecording() {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+      document.getElementById('btn-record-start').disabled = false;
+      document.getElementById('btn-record-stop').disabled = true;
+    }
+
+    function handleSaveRecording() {
+      if (!latestAudioBlob) return;
+      
+      const url = URL.createObjectURL(latestAudioBlob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = 'my-custom-beat.wav';
+      document.body.appendChild(a);
+      a.click();
+      
+      setTimeout(() => {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }, 100);
+    }
+
+
+    // --- 7. 유연한 가로 확장 레이아웃 뷰 렌더러 ---
+    function getBeatWidth() {
+      const stepWidth = 40; 
+      const gap = 4; 
+      const padding = 12; 
+      return (state.subdivision * stepWidth) + ((state.subdivision - 1) * gap) + padding;
+    }
+
+    function renderBeatHeader() {
+      const container = document.getElementById('timeline-beat-header');
+      container.innerHTML = '';
+      const beatWidth = getBeatWidth();
+
+      for (let b = 0; b < state.beatsCount; b++) {
+        const block = document.createElement('div');
+        block.id = `header-beat-block-${b}`;
+        block.className = 'header-beat-block py-2 rounded-xl border border-slate-800 bg-slate-900/10 text-center transition-all duration-150 shrink-0';
+        block.style.width = `${beatWidth}px`;
+        block.style.minWidth = `${beatWidth}px`;
+        block.innerHTML = `
+          <span class="text-[11px] font-black text-slate-300 block">제 ${b + 1} 박자</span>
+          <span class="text-[8px] text-slate-500 block uppercase tracking-wider">${state.subdivision}분할 구간</span>
+        `;
+        container.appendChild(block);
+      }
+    }
+
+    function renderInstrumentCards() {
+      const container = document.getElementById('instruments-container');
+      container.innerHTML = '';
+
+      instruments.forEach(inst => {
+        if (state.currentFilter !== 'all' && inst.category !== state.currentFilter) return;
+
+        const card = document.createElement('div');
+        const isActiveTool = (state.selectedInstrument === inst.id);
+        card.className = `inst-card group relative overflow-hidden p-3 rounded-xl cursor-pointer transition-all border flex flex-col justify-between h-24 ${
+          isActiveTool ? 'border-purple-500 bg-purple-950/20' : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+        }`;
+        card.innerHTML = `
+          <div class="flex justify-between items-start">
+            <span class="text-[8px] font-bold px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 uppercase tracking-wider">${inst.category}</span>
+          </div>
+          <div class="flex justify-between items-end">
+            <div>
+              <span class="text-sm">${inst.icon}</span>
+              <h3 class="font-bold text-[10px] text-white tracking-wide mt-0.5 truncate max-w-[80px]">${inst.name}</h3>
+            </div>
+            <button class="preview-btn w-6 h-6 rounded bg-slate-950/80 text-slate-400 hover:text-white hover:bg-purple-600 flex items-center justify-center text-[9px] transition" data-inst="${inst.id}">
+              <i class="fa-solid fa-play"></i>
+            </button>
+          </div>
+        `;
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.preview-btn')) return;
+          state.selectedInstrument = inst.id;
+          updateSelectedToolUI();
+          triggerInstrumentPreview(inst.id);
+          renderInstrumentCards();
+        });
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.preview-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          triggerInstrumentPreview(btn.dataset.inst);
+        });
+      });
+    }
+
+    function renderSequencer() {
+      const container = document.getElementById('sequencer-tracks-container');
+      container.innerHTML = '';
+      const beatWidth = getBeatWidth();
+
+      instruments.forEach(inst => {
+        if (state.currentFilter !== 'all' && inst.category !== state.currentFilter) return;
+
+        const trackRow = document.createElement('div');
+        trackRow.className = "flex items-center gap-4 py-0.5";
+
+        const trackHeader = document.createElement('div');
+        trackHeader.className = "w-36 shrink-0 flex flex-col justify-center leading-tight";
+        trackHeader.innerHTML = `
+          <span class="font-bold text-xs ${inst.color} flex items-center gap-1">
+            <span>${inst.icon}</span> <span class="truncate">${inst.name}</span>
+          </span>
+          <span class="text-[8px] text-slate-500 font-mono uppercase tracking-widest">${inst.category}</span>
+        `;
+        trackRow.appendChild(trackHeader);
+
+        const gridContainer = document.createElement('div');
+        gridContainer.className = "flex gap-3";
+
+        for (let b = 0; b < state.beatsCount; b++) {
+          const beatBox = document.createElement('div');
+          beatBox.className = "grid gap-1 bg-slate-950/30 p-1.5 rounded-lg border border-slate-900/60 shrink-0";
+          beatBox.style.gridTemplateColumns = `repeat(${state.subdivision}, minmax(0, 1fr))`;
+          beatBox.style.width = `${beatWidth}px`;
+          beatBox.style.minWidth = `${beatWidth}px`;
+
+          for (let s = 0; s < state.subdivision; s++) {
+            const globalStepIndex = b * state.subdivision + s;
+            const isActive = state.grid[inst.id]?.[b]?.[s] || false;
+
+            const subBtn = document.createElement('button');
+            subBtn.className = `micro-step-btn h-10 w-10 rounded flex items-center justify-center transition-all relative shrink-0 ${
+              isActive ? `${inst.activeBg} ${inst.activeBorder}` : 'bg-slate-900/30 border border-slate-900 hover:bg-slate-900 hover:border-slate-800'
+            }`;
+            subBtn.dataset.inst = inst.id;
+            subBtn.dataset.step = globalStepIndex;
+
+            if (isActive) {
+              subBtn.innerHTML = `<div class="w-2 h-2 rounded-full bg-white relative z-10"></div>`;
+            } else {
+              subBtn.innerHTML = `<span class="text-[7px] text-slate-700 font-mono">${s + 1}</span>`;
+            }
+
+            subBtn.addEventListener('click', () => {
+              initAudioContext();
+              state.grid[inst.id][b][s] = !state.grid[inst.id][b][s];
+              if (state.grid[inst.id][b][s]) {
+                triggerInstrumentPreview(inst.id, b);
+              }
+              renderSequencer();
+            });
+            beatBox.appendChild(subBtn);
+          }
+          gridContainer.appendChild(beatBox);
+        }
+        trackRow.appendChild(gridContainer);
+        container.appendChild(trackRow);
+      });
+
+      renderBottomLabels();
+      document.getElementById('grid-status-info').innerText = `${state.beatsCount}박자 × ${state.subdivision}분할 (총 ${state.beatsCount * state.subdivision}스텝)`;
+    }
+
+    function renderBottomLabels() {
+      const container = document.getElementById('beat-labels-container');
+      container.innerHTML = '';
+      const beatWidth = getBeatWidth();
+
+      for (let b = 0; b < state.beatsCount; b++) {
+        const beatLabelBlock = document.createElement('div');
+        beatLabelBlock.className = "flex justify-between px-1 text-[9px] font-mono text-slate-500 shrink-0";
+        beatLabelBlock.style.width = `${beatWidth}px`;
+        beatLabelBlock.style.minWidth = `${beatWidth}px`;
+        beatLabelBlock.innerHTML = `<span>[${b + 1}박 시작]</span><span>●</span><span>[끝]</span>`;
+        container.appendChild(beatLabelBlock);
+      }
+    }
+
+    function adjustBeatsCount(amount) {
+      const nextBeats = state.beatsCount + amount;
+      if (nextBeats >= 1 && nextBeats <= 16) {
+        state.beatsCount = nextBeats;
+        document.getElementById('beats-val').innerText = `${state.beatsCount} 박자`;
+        const isCurrentlyPlaying = state.isPlaying;
+        if (isCurrentlyPlaying) stopSequencer();
+        renderBeatHeader();
+        renderSequencer();
+        if (isCurrentlyPlaying) togglePlay();
+      }
+    }
+
+    function updateSubdivisionValue(newVal) {
+      const val = parseInt(newVal);
+      if (val >= 1 && val <= 12) {
+        state.subdivision = val;
+        document.getElementById('input-subdivision').value = val;
+
+        document.querySelectorAll('.subdiv-preset-btn').forEach(btn => {
+          if (parseInt(btn.dataset.val) === val) {
+            btn.classList.remove('bg-slate-900', 'text-slate-400', 'border-slate-850');
+            btn.classList.add('bg-amber-600/10', 'text-amber-300', 'border-amber-500/20');
+          } else {
+            btn.classList.add('bg-slate-900', 'text-slate-400', 'border-slate-850');
+            btn.classList.remove('bg-amber-600/10', 'text-amber-300', 'border-amber-500/20');
+          }
+        });
+
+        const isCurrentlyPlaying = state.isPlaying;
+        if (isCurrentlyPlaying) stopSequencer();
+        renderBeatHeader();
+        renderSequencer();
+        if (isCurrentlyPlaying) togglePlay();
+      }
+    }
+
+    function updateSelectedToolUI() {
+      const badge = document.getElementById('selected-tool-badge');
+      const info = instruments.find(i => i.id === state.selectedInstrument);
+      if (info) {
+        let categoryColor = 'bg-slate-900 text-slate-300 border-slate-800';
+        if (info.category === 'drum') categoryColor = 'bg-red-500/10 text-red-400 border-red-500/30';
+        else if (info.category === 'perc') categoryColor = 'bg-teal-500/10 text-teal-400 border-teal-500/30';
+        else if (info.category === 'synth') categoryColor = 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30';
+        badge.className = `font-bold px-3 py-0.5 rounded-full border transition-all duration-200 ${categoryColor}`;
+        badge.innerText = `${info.icon} ${info.name}`;
+      }
+    }
+
+    // --- 8. 시스템 이벤트 마운트 ---
+    document.addEventListener('DOMContentLoaded', () => {
+      
+      // 키보드 가로 스크롤 매핑 핸들러
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement.tagName === 'INPUT') return;
+        const scrollContainer = document.getElementById('sequencer-scroll-container');
+        if (!scrollContainer) return;
+
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          scrollContainer.scrollBy({ left: 180, behavior: 'smooth' });
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          scrollContainer.scrollBy({ left: -180, behavior: 'smooth' });
+        }
+      });
+
+      // 반복 재생(루프) 단추 이벤트 바인딩
+      const btnLoop = document.getElementById('btn-loop');
+      btnLoop.addEventListener('click', () => {
+        state.isLooping = !state.isLooping;
+        if (state.isLooping) {
+          btnLoop.className = "p-2.5 rounded-full bg-purple-600 text-white border border-purple-500 transition-colors flex items-center justify-center text-xs shadow-md";
+          document.getElementById('text-loop').innerText = "반복 On";
+        } else {
+          btnLoop.className = "p-2.5 rounded-full bg-slate-900 text-slate-400 border border-slate-800 transition-colors flex items-center justify-center text-xs";
+          document.getElementById('text-loop').innerText = "반복 Off";
+        }
+      });
+
+      // 실시간 녹음 제어 이벤트 트리거 연결
+      document.getElementById('btn-record-start').addEventListener('click', handleStartRecording);
+      document.getElementById('btn-record-stop').addEventListener('click', handleStopRecording);
+      document.getElementById('btn-record-save').addEventListener('click', handleSaveRecording);
+
+      // 카테고리 필터 스위처
+      const filterBtns = document.querySelectorAll('.filter-btn');
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          filterBtns.forEach(b => { b.classList.remove('bg-purple-600', 'text-white'); b.classList.add('text-slate-400', 'hover:text-white'); });
+          btn.classList.add('bg-purple-600', 'text-white'); btn.classList.remove('text-slate-400', 'hover:text-white');
+          state.currentFilter = btn.dataset.filter;
+          renderInstrumentCards(); renderSequencer();
+        });
+      });
+
+      // 속도 조절
+      document.getElementById('input-bpm').addEventListener('input', (e) => {
+        state.bpm = parseInt(e.target.value);
+        document.getElementById('bpm-val').innerText = state.bpm;
+      });
+
+      // 루프 마스터 박자 조절기
+      document.getElementById('btn-beats-dec').addEventListener('click', () => adjustBeatsCount(-1));
+      document.getElementById('btn-beats-inc').addEventListener('click', () => adjustBeatsCount(1));
+
+      // 분할 크기 변경 연동
+      document.getElementById('input-subdivision').addEventListener('change', (e) => updateSubdivisionValue(e.target.value));
+      document.querySelectorAll('.subdiv-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => updateSubdivisionValue(btn.dataset.val));
+      });
+
+      // 재생 토글
+      document.getElementById('btn-play').addEventListener('click', togglePlay);
+      
+      // 전체 청소
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        stopSequencer();
+        instruments.forEach(inst => {
+          for (let b = 0; b < 16; b++) state.grid[inst.id][b].fill(false);
+        });
+        renderSequencer();
+      });
+
+      // 빌드 트리거 실행
+      renderBeatHeader();
+      renderInstrumentCards();
+      renderSequencer();
+      updateSelectedToolUI();
+    });
+  </script>
+</body>
+</html>
